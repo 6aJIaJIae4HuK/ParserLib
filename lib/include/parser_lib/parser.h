@@ -14,6 +14,7 @@ struct TParseResult {
 };
 
 // Interface of parser
+// Parser expected to be stateless, reusable
 template<typename T>
 	requires(!std::is_reference_v<T>)
 class IParser {
@@ -26,7 +27,7 @@ public:
 	// Would using words
 	// "parse failed"            <=> !Parse(sv).has_value()
 	// "parsed x and remains y"  <=> Parse(sv).has_value() && Parse(sv)->Value == x && Parse(sv)->Remaining == y
-	// Holds invariant "String without remaining parses to same value":
+	// Holds invariant "String without remaining parses to same value" (except peeking parsers):
 	//     given Parse(sv).has_value():
 	//     sv == a + Parse(sv).Remaining => Parse(a).Value == Parse(sv) && Parse(a).Remaining == ""
 	virtual std::optional<TResultType> Parse(std::string_view sv) const = 0;
@@ -42,7 +43,6 @@ using TUnitType = std::tuple<>;
 static constexpr TUnitType Unit = std::make_tuple();
 
 // Parser doing nothing but pass
-// (TODO: Make TUnitType)
 TParserPtr<TUnitType> Noop();
 
 // Parser checks whether sv starts with char/chars

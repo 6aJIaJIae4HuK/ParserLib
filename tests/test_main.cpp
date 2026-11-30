@@ -1,21 +1,17 @@
+#include "test_util.h"
+
 #include <parser_lib/parser.h>
 
 #include <gtest/gtest.h>
 
 TEST(TestConsume, starts_with) {
     auto parser = StartsWith('c');
-    auto res = parser->Parse("com");
-    EXPECT_TRUE(res.has_value());
-    EXPECT_EQ(res->Value, std::make_tuple());
-    EXPECT_EQ(res->Remaining, "com");
+    RunTest(std::move(parser), "com", Unit, "com");
 }
 
 TEST(TestConsume, consume_char) {
     auto parser = Consume('c');
-    auto res = parser->Parse("com");
-    EXPECT_TRUE(res.has_value());
-    EXPECT_EQ(res->Value, "c");
-    EXPECT_EQ(res->Remaining, "om");
+    RunTest(std::move(parser), "com", std::string_view{ "c" }, "om");
 }
 
 TEST(TestConsume, consume_str) {

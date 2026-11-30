@@ -1,0 +1,32 @@
+#pragma once
+
+#include <parser_lib/parser.h>
+
+#include <gtest/gtest.h>
+
+struct TNotParsable {};
+
+static constexpr TNotParsable NotParsable;
+
+template<typename T>
+void RunTest(TParserPtr<T> parser, std::string_view sv, TNotParsable) {
+	ASSERT_FALSE(parser->Parse(sv));
+}
+
+template<typename T>
+void RunTest(TParserPtr<T> parser, std::string_view sv, const T& expectedValue, std::string_view expectedRemaining) {
+	auto res = parser->Parse(sv);
+	ASSERT_TRUE(res);
+	EXPECT_EQ(res->Remaining, expectedRemaining);
+	EXPECT_EQ(res->Value, expectedValue);
+	if (res->Remaining.empty()) {
+		return;
+	}
+	if (res->Remaining == sv) { // Just peeking parser should not check further
+		return;
+	}
+	ASSERT_TRUE(sv.length() >= res->Remaining.length());
+	std::string_view parsedPrefix = sv.substr(0, sv.length() - res->Remaining.length());
+	ASSERT_EQ(res->Remaining.data(), sv.data() + parsedPrefix.length());
+	RunTest(std::move(parser), parsedPrefix, expectedValue, "");
+}

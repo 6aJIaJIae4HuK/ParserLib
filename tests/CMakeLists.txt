@@ -14,7 +14,7 @@ else()
     message(STATUS "Found gtest")
 endif()
 
-add_executable(tests test_main.cpp)
+add_executable(tests test_main.cpp "test_util.h")
 target_link_libraries(
     tests PRIVATE 
     ${PROJECT_NAME}::${PROJECT_NAME}
