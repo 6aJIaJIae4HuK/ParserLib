@@ -24,11 +24,11 @@ public:
 
 	// Parsing given string
 	// Would using words
-	// "parse failed"    <=> std::nullopt
-	// "parsed x"        <=> std::optional{r} (r.Value == x)
-	// "remains y"       <=> std::optional{r} (r.Remaining == y)
-	// Holds invariant      sv == a + Parse(sv).Remaining => Parse(a).Value == Parse(sv) && Parse(a).Remaining == ""
-	// Parse longest prefix sv == a + Parse(sv).Remaining && Parse(sv).Remaining.length() > 0 => Parse(a + sv[0]) == std::nullopt
+	// "parse failed"            <=> !Parse(sv).has_value()
+	// "parsed x and remains y"  <=> Parse(sv).has_value() && Parse(sv)->Value == x && Parse(sv)->Remaining == y
+	// Holds invariant "String without remaining parses to same value":
+	//     given Parse(sv).has_value():
+	//     sv == a + Parse(sv).Remaining => Parse(a).Value == Parse(sv) && Parse(a).Remaining == ""
 	virtual std::optional<TResultType> Parse(std::string_view sv) const = 0;
 
 	virtual ~IParser() = default;
@@ -37,18 +37,24 @@ public:
 template<typename T>
 using TParserPtr = std::unique_ptr<IParser<T>>;
 
+using TUnitType = std::tuple<>;
+
+static constexpr TUnitType Unit = std::make_tuple();
+
 // Parser doing nothing but pass
-TParserPtr<std::string_view> Noop();
+// (TODO: Make TUnitType)
+TParserPtr<TUnitType> Noop();
 
 // Parser checks whether sv starts with char/chars
-TParserPtr<std::tuple<>> StartsWith(char c);
-TParserPtr<std::tuple<>> StartsWith(std::string_view sv);
+TParserPtr<TUnitType> StartsWith(char c);
+TParserPtr<TUnitType> StartsWith(std::string_view sv);
 
 // Parser consuming prefix char/chars
+// (TODO: Make Consume(char) returns TParserPtr<char>
 TParserPtr<std::string_view> Consume(char c);
 TParserPtr<std::string_view> Consume(std::string_view sv);
 
-// Parser consuming until first occurance of c (including c)
+// Parser consuming until first occurance of c (excluding c)
 TParserPtr<std::string_view> ConsumeUntil(char c);
 
 // Parser consuming exactly x chars
