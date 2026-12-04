@@ -40,7 +40,7 @@ using TParserPtr = std::unique_ptr<IParser<T>>;
 
 using TUnitType = std::tuple<>;
 
-static constexpr TUnitType Unit = std::make_tuple();
+static const TUnitType Unit = std::make_tuple();
 
 // Parser doing nothing but pass
 TParserPtr<TUnitType> Noop();
@@ -50,9 +50,13 @@ TParserPtr<TUnitType> StartsWith(char c);
 TParserPtr<TUnitType> StartsWith(std::string_view sv);
 
 // Parser consuming prefix char/chars
-// (TODO: Make Consume(char) returns TParserPtr<char>
+// (TODO: Make Consume(char) returns TParserPtr<char>)
 TParserPtr<std::string_view> Consume(char c);
 TParserPtr<std::string_view> Consume(std::string_view sv);
+
+// Parser consuming any char
+// (TODO: Make Consume(char) returns TParserPtr<char>) 
+TParserPtr<std::string_view> ConsumeAny();
 
 // Parser consuming until first occurance of c (excluding c)
 TParserPtr<std::string_view> ConsumeUntil(char c);

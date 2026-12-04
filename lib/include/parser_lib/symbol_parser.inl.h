@@ -82,6 +82,15 @@ TParserPtr<std::string_view> Consume(std::string_view sv) {
 	return std::make_unique<TSymbolParser<decltype(p)>>(std::move(p));
 }
 
+TParserPtr<std::string_view> ConsumeAny() {
+	auto p = [](std::string_view s) -> std::optional<size_t> {
+		if (s.empty())
+			return std::nullopt;
+		return 1;
+	};
+	return std::make_unique<TSymbolParser<decltype(p)>>(std::move(p));
+}
+
 TParserPtr<std::string_view> ConsumeUntil(char c) {
 	auto p = [c](std::string_view s) -> std::optional<size_t> {
 		size_t i = 0;
