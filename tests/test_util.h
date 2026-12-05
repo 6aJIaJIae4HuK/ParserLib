@@ -13,8 +13,9 @@ void RunTest(TParserPtr<T> parser, std::string_view sv, TNotParsable) {
 	ASSERT_FALSE(parser->Parse(sv));
 }
 
-template<typename T>
-void RunTest(TParserPtr<T> parser, std::string_view sv, const T& expectedValue, std::string_view expectedRemaining) {
+template<typename T, typename V>
+	requires std::equality_comparable_with<typename TParserPtr<T>::element_type::TValueType, const V&>
+void RunTest(TParserPtr<T> parser, std::string_view sv, const V& expectedValue, std::string_view expectedRemaining) {
 	auto res = parser->Parse(sv);
 	ASSERT_TRUE(res);
 	EXPECT_EQ(res->Remaining, expectedRemaining);

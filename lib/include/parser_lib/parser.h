@@ -1,5 +1,7 @@
 #pragma once
 
+#include "traits.h"
+
 #include <string_view>
 #include <optional>
 #include <memory>
@@ -50,18 +52,38 @@ TParserPtr<TUnitType> StartsWith(char c);
 TParserPtr<TUnitType> StartsWith(std::string_view sv);
 
 // Parser consuming prefix char/chars
-// (TODO: Make Consume(char) returns TParserPtr<char>)
-TParserPtr<std::string_view> Consume(char c);
+TParserPtr<char> Consume(char c);
 TParserPtr<std::string_view> Consume(std::string_view sv);
 
 // Parser consuming any char
 // (TODO: Make Consume(char) returns TParserPtr<char>) 
-TParserPtr<std::string_view> ConsumeAny();
+TParserPtr<char> ConsumeAny();
 
-// Parser consuming until first occurance of c (excluding c)
+// Parser consuming until first occurrence of c (excluding c)
 TParserPtr<std::string_view> ConsumeUntil(char c);
 
 // Parser consuming exactly x chars
 TParserPtr<std::string_view> ConsumeExactly(size_t cnt);
 
-#include "symbol_parser.inl.h" // IWYU pragma: export
+// Parser repeating consume multiple (maybe zero) times
+template<Appendable Cont>
+TParserPtr<Cont> Many(TParserPtr<typename Cont::value_type> parser);
+
+// Transforming parser
+template<typename Dst, typename Func, typename Src>
+	requires(std::is_invocable_r_v<Dst, Func, Src&&>)
+TParserPtr<Dst> Transform(TParserPtr<Src> parser, Func&& func);
+
+// Transforming parser with auto deduce return type
+template<typename Func, typename Src>
+	requires(std::is_invocable_v<Func, Src>)
+TParserPtr<TFuncRes<Func, Src>> Transform(TParserPtr<Src> parser, Func&& func);
+
+// Helper operator for transforming
+template<typename Func, typename Src>
+	requires(std::is_invocable_v<Func, Src>)
+TParserPtr<TFuncRes<Func, Src>> operator>>=(TParserPtr<Src> parser, Func&& func);
+
+#include "symbol_parser.inl.h"
+#include "many_parser.inl.h"
+#include "transform_parser.inl.h"
