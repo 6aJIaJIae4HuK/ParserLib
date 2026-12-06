@@ -5,12 +5,14 @@
 #include <string_view>
 #include <optional>
 #include <memory>
+#include <vector>
 
 // Result of successful parsing
 // Value - value (duh!)
 // Remaining - what remains from parsed string
 template<typename T>
 struct TParseResult {
+	static_assert(!Optional<T>);
 	T Value;
 	std::string_view Remaining;
 };
@@ -42,7 +44,7 @@ using TParserPtr = std::unique_ptr<IParser<T>>;
 
 using TUnitType = std::tuple<>;
 
-static const TUnitType Unit = std::make_tuple();
+static constexpr TUnitType Unit = std::make_tuple();
 
 // Parser doing nothing but pass
 inline TParserPtr<TUnitType> Noop();
@@ -67,6 +69,18 @@ inline TParserPtr<std::string_view> ConsumeExactly(size_t cnt);
 // Parser repeating consume multiple (maybe zero) times
 template<Appendable Cont>
 TParserPtr<Cont> Many(TParserPtr<typename Cont::value_type> parser);
+
+// Overload for defaulting to std::vector<T>
+template<typename T>
+TParserPtr<std::vector<T>> Many(TParserPtr<T> parser);
+
+// Parser repeating consume multiple (not zero) times
+template<Appendable Cont>
+TParserPtr<Cont> AtLeastOne(TParserPtr<typename Cont::value_type> parser);
+
+// Overload for defaulting to std::vector<T>
+template<typename T>
+TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser);
 
 // Transforming parser:
 // If we have parser for Src and function Src -> Dst

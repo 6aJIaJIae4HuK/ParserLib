@@ -20,12 +20,20 @@ void RunTest(TParserPtr<T> parser, std::string_view sv, const V& expectedValue, 
 	ASSERT_TRUE(res);
 	EXPECT_EQ(res->Remaining, expectedRemaining);
 	EXPECT_EQ(res->Value, expectedValue);
+
+	// check reusability
+	auto res1 = parser->Parse(sv);
+	ASSERT_TRUE(res1);
+	EXPECT_EQ(res1->Remaining, expectedRemaining);
+	EXPECT_EQ(res1->Value, expectedValue);
+	
 	if (res->Remaining.empty()) {
 		return;
 	}
 	if (res->Remaining == sv) { // Just peeking parser should not check further
 		return;
 	}
+
 	ASSERT_TRUE(sv.length() >= res->Remaining.length());
 	std::string_view parsedPrefix = sv.substr(0, sv.length() - res->Remaining.length());
 	ASSERT_EQ(res->Remaining.data(), sv.data() + parsedPrefix.length());

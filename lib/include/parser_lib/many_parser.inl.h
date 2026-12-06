@@ -44,3 +44,25 @@ template<Appendable Cont>
 TParserPtr<Cont> Many(TParserPtr<typename Cont::value_type> parser) {
 	return std::make_unique<TManyParser<Cont>>(std::move(parser));
 }
+
+template<typename T>
+TParserPtr<std::vector<T>> Many(TParserPtr<T> parser) {
+	return Many<std::vector<T>>(std::move(parser));
+}
+
+template<Appendable Cont>
+TParserPtr<Cont> AtLeastOne(TParserPtr<typename Cont::value_type> parser) {
+	return Many(std::move(parser)) >>= (
+		[]<typename T>(T&& t) -> std::optional<std::decay_t<T>> {
+			if (t.size() == 0) {
+				return std::nullopt;
+			}
+			return std::forward<T>(t);
+		}
+	);
+}
+
+template<typename T>
+TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser) {
+	return AtLeastOne<std::vector<T>>(std::move(parser));
+}
