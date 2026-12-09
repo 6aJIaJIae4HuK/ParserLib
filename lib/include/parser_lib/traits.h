@@ -43,21 +43,55 @@ concept Optional = IsOptionalImpl<std::remove_cvref_t<T>>::value;
 
 template<typename T>
 struct TUnwrappedImpl {
-	using type = T;
+	using Type = T;
 };
 
 template<typename T>
 struct TUnwrappedImpl<std::optional<T>> {
-	using type = T;
+	using Type = T;
 };
 
 template<typename T>
-using TUnwrapped = TUnwrappedImpl<std::remove_cvref_t<T>>::type;
+using TUnwrapped = TUnwrappedImpl<std::remove_cvref_t<T>>::Type;
 
-template<typename Func, typename Src>
-	requires std::is_invocable_v<Func, Src>
-using TFuncRes = std::remove_cvref_t<std::invoke_result_t<Func, Src&&>>;
+template<typename T>
+struct TFunctionTraits {};
 
-template<typename Func, typename Src>
-	requires std::is_invocable_v<Func, Src>
-using TTransformedDst = TUnwrapped<TFuncRes<Func, Src>>;
+template<typename T>
+	requires requires { &std::remove_cvref_t<T>::operator(); }
+struct TFunctionTraits<T> : public TFunctionTraits<decltype(&std::remove_cvref_t<T>::operator())> {};
+
+template<typename R, typename... Args>
+struct TFunctionTraits<R(Args...)> {
+	using TResultType = R;
+	using TArgsTuple = std::tuple<Args...>;
+	static constexpr size_t Arity = sizeof...(Args);
+
+	template<size_t N>
+	using TArgType = typename std::tuple_element_t<N, TArgsTuple>;
+};
+
+template<typename R, typename... Args>
+struct TFunctionTraits<R(*)(Args...)> : public TFunctionTraits<R(Args...)> {};
+
+template<typename C, typename R, typename... Args>
+struct TFunctionTraits<R(C::*)(Args...) const> : public TFunctionTraits<R(Args...)> {};
+
+template<typename C, typename R, typename... Args>
+struct TFunctionTraits<R(C::*)(Args...)> : public TFunctionTraits<R(Args...)> {};
+
+template<typename Func>
+using TFuncRes = typename TFunctionTraits<std::remove_cvref_t<Func>>::TResultType;
+
+template<typename Func>
+	requires(TFunctionTraits<std::remove_cvref_t<Func>>::Arity > 0)
+using TFuncArg = std::conditional_t<
+	TFunctionTraits<std::remove_cvref_t<Func>>::Arity == 1,
+	typename TFunctionTraits<std::remove_cvref_t<Func>>::template TArgType<0>,
+	typename TFunctionTraits<std::remove_cvref_t<Func>>::TArgsTuple
+>;
+
+template <typename T>
+concept IsFunction = requires {
+	typename TFunctionTraits<std::remove_cvref_t<T>>::TResultType;
+};

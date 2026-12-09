@@ -86,20 +86,20 @@ TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser);
 // If we have parser for Src and function Src -> Dst
 // then we can construct parser for Dst
 // If Dst is optional<T> then parser constructs for T
-template<typename Dst, typename Func, typename Src>
-	requires(std::is_invocable_r_v<Dst, Func, Src&&>)
-TParserPtr<TUnwrapped<Dst>> Transform(TParserPtr<Src> parser, Func&& func);
+template<typename Dst, typename Func>
+	requires(IsFunction<Func> && std::convertible_to<TUnwrapped<TFuncRes<Func>>, Dst>)
+TParserPtr<TUnwrapped<Dst>> Transform(TParserPtr<TFuncArg<Func>> parser, Func&& func);
 
 // Transforming parser with auto deduce return type
-template<typename Func, typename Src>
-	requires(std::is_invocable_v<Func, Src>)
-TParserPtr<TTransformedDst<Func, Src>> Transform(TParserPtr<Src> parser, Func&& func);
+template<typename Func>
+	requires(IsFunction<Func>)
+TParserPtr<TUnwrapped<TFuncRes<Func>>> Transform(TParserPtr<TFuncArg<Func>> parser, Func&& func);
 
 // Helper operator for transforming
 // for writing like parser >>= func
-template<typename Func, typename Src>
-	requires(std::is_invocable_v<Func, Src>)
-TParserPtr<TTransformedDst<Func, Src>> operator>>=(TParserPtr<Src> parser, Func&& func);
+template<typename Func>
+	requires(IsFunction<Func>)
+TParserPtr<TUnwrapped<TFuncRes<Func>>> operator>>(TParserPtr<TFuncArg<Func>> parser, Func&& func);
 
 #include "symbol_parser.inl.h"
 #include "many_parser.inl.h"

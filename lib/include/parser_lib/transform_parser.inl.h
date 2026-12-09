@@ -45,28 +45,22 @@ public:
 	}
 };
 
-template<typename Dst, typename Func, typename Src>
-	requires(std::is_invocable_r_v<Dst, Func, Src&&>)
-TParserPtr<TUnwrapped<Dst>> TransformImpl(TParserPtr<Src> parser, Func&& func) {
-	return std::make_unique<TTransformParser<Dst, Func, Src>>(std::move(parser), std::forward<Func>(func));
+template<typename Dst, typename Func>
+	requires(IsFunction<Func>&& std::convertible_to<TUnwrapped<TFuncRes<Func>>, Dst>)
+TParserPtr<TUnwrapped<Dst>> Transform(TParserPtr<TFuncArg<Func>> parser, Func&& func) {
+	return std::make_unique<TTransformParser<Dst, Func, TFuncArg<Func>>>(std::move(parser), std::forward<Func>(func));
 }
 
-template<typename Dst, typename Func, typename Src>
-	requires(std::is_invocable_r_v<Dst, Func, Src&&>)
-TParserPtr<TUnwrapped<Dst>> Transform(TParserPtr<Src> parser, Func&& func) {
-	return TransformImpl<Dst, Func, Src>(std::move(parser), std::forward<Func>(func));
+template<typename Func>
+	requires(IsFunction<Func>)
+TParserPtr<TUnwrapped<TFuncRes<Func>>> Transform(TParserPtr<TFuncArg<Func>> parser, Func&& func) {
+	return std::make_unique<TTransformParser<TFuncRes<Func>, Func, TFuncArg<Func>>>(std::move(parser), std::forward<Func>(func));
 }
 
-template<typename Func, typename Src>
-	requires(std::is_invocable_v<Func, Src&&>)
-TParserPtr<TTransformedDst<Func, Src>> Transform(TParserPtr<Src> parser, Func&& func) {
-	using Dst = TFuncRes<Func, Src>;
-	return Transform<Dst, Func, Src>(std::move(parser), std::forward<Func>(func));
-}
-
-template<typename Func, typename Src>
-	requires(std::is_invocable_v<Func, Src>)
-TParserPtr<TTransformedDst<Func, Src>> operator>>=(TParserPtr<Src> parser, Func&& func) {
-	using Dst = TFuncRes<Func, Src>;
-	return Transform<Dst, Func, Src>(std::move(parser), std::forward<Func>(func));
+template<typename Func>
+	requires(IsFunction<Func>)
+TParserPtr<TUnwrapped<TFuncRes<Func>>> operator>>(TParserPtr<TFuncArg<Func>> parser, Func&& func) {
+	using Src = TFuncArg<Func>;
+	using Dst = TFuncRes<Func>;
+	return std::make_unique<TTransformParser<TFuncRes<Func>, Func, TFuncArg<Func>>>(std::move(parser), std::forward<Func>(func));
 }
