@@ -45,22 +45,10 @@ public:
 	}
 };
 
-template<typename Dst, typename Func>
-	requires(IsFunction<Func>&& std::convertible_to<TUnwrapped<TFuncRes<Func>>, Dst>)
-TParserPtr<TUnwrapped<Dst>> Transform(TParserPtr<TFuncArg<Func>> parser, Func&& func) {
-	return std::make_unique<TTransformParser<Dst, Func, TFuncArg<Func>>>(std::move(parser), std::forward<Func>(func));
-}
-
 template<typename Func>
 	requires(IsFunction<Func>)
-TParserPtr<TUnwrapped<TFuncRes<Func>>> Transform(TParserPtr<TFuncArg<Func>> parser, Func&& func) {
-	return std::make_unique<TTransformParser<TFuncRes<Func>, Func, TFuncArg<Func>>>(std::move(parser), std::forward<Func>(func));
-}
-
-template<typename Func>
-	requires(IsFunction<Func>)
-TParserPtr<TUnwrapped<TFuncRes<Func>>> operator>>(TParserPtr<TFuncArg<Func>> parser, Func&& func) {
-	using Src = TFuncArg<Func>;
-	using Dst = TFuncRes<Func>;
-	return std::make_unique<TTransformParser<TFuncRes<Func>, Func, TFuncArg<Func>>>(std::move(parser), std::forward<Func>(func));
+TParserPtr<TTransformDst<Func>> operator>>(TParserPtr<TTransformSrc<Func>> parser, Func&& func) {
+	using Dst = TFuncRes<TWrappedFunc<Func>>;
+	static_assert(std::is_same_v<TTransformDst<Func>, TUnwrapped<Dst>>);
+	return std::make_unique<TTransformParser<Dst, TWrappedFunc<Func>, TTransformSrc<Func>>>(std::move(parser), Wrap(std::forward<Func>(func)));
 }

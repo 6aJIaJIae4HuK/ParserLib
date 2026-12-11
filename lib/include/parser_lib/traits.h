@@ -52,19 +52,28 @@ struct TUnwrappedImpl<std::optional<T>> {
 };
 
 template<typename T>
-using TUnwrapped = TUnwrappedImpl<std::remove_cvref_t<T>>::Type;
+using TUnwrapped = typename TUnwrappedImpl<std::remove_cvref_t<T>>::Type;
 
 template<typename T>
 struct TFunctionTraits {};
 
 template<typename T>
+struct TCallOperatorTraits {};
+
+template<typename C, typename R, typename... Args>
+struct TCallOperatorTraits<R(C::*)(Args...) const> : TFunctionTraits<R(Args...)> {};
+
+template<typename C, typename R, typename... Args>
+struct TCallOperatorTraits<R(C::*)(Args...)> : TFunctionTraits<R(Args...)> {};
+
+template<typename T>
 	requires requires { &std::remove_cvref_t<T>::operator(); }
-struct TFunctionTraits<T> : public TFunctionTraits<decltype(&std::remove_cvref_t<T>::operator())> {};
+struct TFunctionTraits<T> : public TCallOperatorTraits<decltype(&std::remove_cvref_t<T>::operator())> {};
 
 template<typename R, typename... Args>
 struct TFunctionTraits<R(Args...)> {
 	using TResultType = R;
-	using TArgsTuple = std::tuple<Args...>;
+	using TArgsTuple = std::tuple<std::remove_cvref_t<Args>...>;
 	static constexpr size_t Arity = sizeof...(Args);
 
 	template<size_t N>
@@ -74,11 +83,28 @@ struct TFunctionTraits<R(Args...)> {
 template<typename R, typename... Args>
 struct TFunctionTraits<R(*)(Args...)> : public TFunctionTraits<R(Args...)> {};
 
-template<typename C, typename R, typename... Args>
-struct TFunctionTraits<R(C::*)(Args...) const> : public TFunctionTraits<R(Args...)> {};
+template<typename R, typename... Args>
+struct TFunctionTraits<R(&)(Args...)> : public TFunctionTraits<R(Args...)> {};
 
 template<typename C, typename R, typename... Args>
-struct TFunctionTraits<R(C::*)(Args...)> : public TFunctionTraits<R(Args...)> {};
+struct TFunctionTraits<R(C::*)(Args...) const> {
+	using TResultType = R;
+	using TArgsTuple = std::tuple<C, std::remove_cvref_t<Args>...>;
+	static constexpr size_t Arity = sizeof...(Args) + 1;
+
+	template<size_t N>
+	using TArgType = typename std::tuple_element_t<N, TArgsTuple>;
+};
+
+template<typename C, typename R, typename... Args>
+struct TFunctionTraits<R(C::*)(Args...)> {
+	using TResultType = R;
+	using TArgsTuple = std::tuple<C, std::remove_cvref_t<Args>...>;
+	static constexpr size_t Arity = sizeof...(Args) + 1;
+
+	template<size_t N>
+	using TArgType = typename std::tuple_element_t<N, TArgsTuple>;
+};
 
 template<typename Func>
 using TFuncRes = typename TFunctionTraits<std::remove_cvref_t<Func>>::TResultType;
@@ -95,3 +121,24 @@ template <typename T>
 concept IsFunction = requires {
 	typename TFunctionTraits<std::remove_cvref_t<T>>::TResultType;
 };
+
+template<typename Func>
+	requires(IsFunction<Func>)
+decltype(auto) Wrap(Func&& func) {
+	return [func = std::forward<Func>(func)](TFuncArg<Func> args) -> decltype(auto) {
+		if constexpr (Tuple<TFuncArg<Func>>) {
+			return std::apply(func, std::move(args));
+		} else {
+			return std::invoke(func, std::move(args));
+		}
+	};
+}
+
+template<typename Func>
+using TWrappedFunc = decltype(Wrap(std::declval<Func>()));
+
+template<typename Func>
+using TTransformSrc = TFuncArg<Func>;
+
+template<typename Func>
+using TTransformDst = TUnwrapped<TFuncRes<TWrappedFunc<Func>>>;

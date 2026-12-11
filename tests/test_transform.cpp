@@ -11,9 +11,56 @@ namespace {
 		return std::nullopt;
 	}
 
-	int Double(int v) {
+	int MultiplyByTwo(int v) {
 		return 2 * v;
 	}
+
+	std::optional<std::string> ToString(int d) {
+		switch (d) {
+		case 0:
+			return "zero";
+		case 1:
+			return "one";
+		case 2:
+			return "two";
+		case 3:
+			return "three";
+		case 4:
+			return "four";
+		case 5:
+			return "five";
+		case 6:
+			return "six";
+		case 7:
+			return "seven";
+		case 8:
+			return "eight";
+		case 9:
+			return "nine";
+		default:
+			return std::nullopt;
+		}
+	}
+
+	struct TStringier {
+		std::optional<std::string> Stringify(int v) const {
+			return ToString(v);
+		}
+	};
+
+	struct TStringifierFunctor {
+		std::optional<std::string> operator()(int v) const {
+			return ToString(v);
+		}
+	};
+
+	struct TStringifieble {
+		int V;
+
+		std::string Stringify() const {
+			return *ToString(V);
+		}
+	};
 }
 
 TEST(TestTransform, transform_good_1) {
@@ -27,6 +74,22 @@ TEST(TestTransform, transform_good_2) {
 }
 
 TEST(TestTransform, transform_good_3) {
-	auto parser = ConsumeAny() >> ParseDigit >> Double;
+	auto parser = ConsumeAny() >> ParseDigit >> MultiplyByTwo;
 	RunTest(std::move(parser), "9co", 18, "co");
+}
+
+TEST(TestTransform, transform_good_4) {
+	TStringier s;
+	auto parser = ConsumeAny() >> ParseDigit >> [s](int v) { return s.Stringify(v); };
+	RunTest(std::move(parser), "9co", "nine", "co");
+}
+
+TEST(TestTransform, transform_good_5) {
+	auto parser = ConsumeAny() >> ParseDigit >> TStringifierFunctor{};
+	RunTest(std::move(parser), "9co", "nine", "co");
+}
+
+TEST(TestTransform, transform_good_6) {
+	auto parser = ConsumeAny() >> ParseDigit >> [](int v) { return TStringifieble{ v }; } >> &TStringifieble::Stringify;
+	RunTest(std::move(parser), "9co", "nine", "co");
 }
