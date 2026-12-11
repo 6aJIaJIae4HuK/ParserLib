@@ -79,8 +79,7 @@ TEST(TestTransform, transform_good_3) {
 }
 
 TEST(TestTransform, transform_good_4) {
-	TStringier s;
-	auto parser = ConsumeAny() >> ParseDigit >> [s](int v) { return s.Stringify(v); };
+	auto parser = ConsumeAny() >> ParseDigit >> [](int v) { return std::make_tuple(TStringier{}, v); } >> [](const TStringier& s, int v) { return s.Stringify(v); };
 	RunTest(std::move(parser), "9co", "nine", "co");
 }
 
