@@ -17,6 +17,7 @@ endif()
 add_executable(tests 
     test_main.cpp 
     test_transform.cpp
+    test_sequence.cpp
 )
 
 target_link_libraries(

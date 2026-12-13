@@ -83,11 +83,24 @@ template<typename T>
 TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser);
 
 // Helper operator for transforming
-// for writing like parser >>= func
+// writing like parser >> func
+// works for free functions, functor objects (lambdas as well), member functions
+// Since >> is left-associative operator it can be used as parser >> func1 >> func2 >> ....
 template<typename Func>
 	requires(IsFunction<Func>)
 TParserPtr<TTransformDst<Func>> operator>>(TParserPtr<TTransformSrc<Func>> parser, Func&& func);
 
+// Sequence parser returns tuple of items
+template<EitherNonTupleOrFlatTuple... Ts>
+TParserPtr<TFlattenTuple<Ts...>> Seq(TParserPtr<Ts>... parsers);
+
+// Helper operator for sequencing
+// writing like parser1 * parser2
+// can be used as p1 * p2 * p3 * p4 (result would be same as Seq(p1, p2, p3, p4))
+template<EitherNonTupleOrFlatTuple T1, EitherNonTupleOrFlatTuple T2>
+TParserPtr<TFlattenTuple<T1, T2>> operator*(TParserPtr<T1> parser1, TParserPtr<T2> parser2);
+
 #include "symbol_parser.inl.h"
 #include "many_parser.inl.h"
 #include "transform_parser.inl.h"
+#include "sequence_parser.inl.h"

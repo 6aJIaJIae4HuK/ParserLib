@@ -13,6 +13,20 @@ struct IsTupleImpl<std::tuple<Args...>> : std::true_type {};
 template<typename T>
 concept Tuple = IsTupleImpl<std::remove_cvref_t<T>>::value;
 
+template<typename T>
+using TTupledType = std::conditional_t<Tuple<T>, T, std::tuple<T>>;
+
+template<typename... Ts>
+using TFlattenTuple = decltype(std::tuple_cat(std::declval<TTupledType<Ts>>()...));
+
+template<typename T>
+concept FlatTuple = Tuple<T> && []<size_t... Is>(std::index_sequence<Is...>) {
+	return (!Tuple<std::tuple_element_t<Is, std::remove_cvref_t<T>>> && ...);
+}(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<T>>>());
+
+template<typename T>
+concept EitherNonTupleOrFlatTuple = !Tuple<T> || FlatTuple<T>;
+
 template<typename C>
 concept PushBackable = requires(C c, typename C::value_type && v) {
 	c.push_back(std::forward<typename C::value_type>(v));
