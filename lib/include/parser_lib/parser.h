@@ -100,7 +100,17 @@ TParserPtr<TFlattenTuple<Ts...>> Seq(TParserPtr<Ts>... parsers);
 template<EitherNonTupleOrFlatTuple T1, EitherNonTupleOrFlatTuple T2>
 TParserPtr<TFlattenTuple<T1, T2>> operator*(TParserPtr<T1> parser1, TParserPtr<T2> parser2);
 
+// Alternate parser returnes variant
+template<EitherNonVariantOrFlatVariant... Ts>
+TParserPtr<TUniqueVariant<Ts...>> OneOf(TParserPtr<Ts>... parsers);
+
+// Helper operator for alternatives
+// writing like p1 + p2 + p3 + p4 (result would be same as OneOf(p1, p2, p3, p4))
+template<EitherNonVariantOrFlatVariant T1, EitherNonVariantOrFlatVariant T2>
+TParserPtr<TUniqueVariant<T1, T2>> operator+(TParserPtr<T1> parser1, TParserPtr<T2> parser2);
+
 #include "symbol_parser.inl.h"
 #include "many_parser.inl.h"
 #include "transform_parser.inl.h"
 #include "sequence_parser.inl.h"
+#include "alternate_parser.inl.h"

@@ -3,6 +3,7 @@
 #include <tuple>
 #include <type_traits>
 #include <optional>
+#include <variant>
 
 template<typename T>
 struct IsTupleImpl : std::false_type {};
@@ -156,3 +157,90 @@ using TTransformSrc = TFuncArg<Func>;
 
 template<typename Func>
 using TTransformDst = TUnwrapped<TFuncRes<TWrappedFunc<Func>>>;
+
+template<typename T>
+struct TIsVariantImpl : std::false_type {};
+
+template<typename... Ts>
+struct TIsVariantImpl<std::variant<Ts...>> : std::true_type {};
+
+template<typename T>
+concept Variant = TIsVariantImpl<std::remove_cvref_t<T>>::value;
+
+template<typename T>
+using TVaredType = std::conditional_t<Variant<T>, std::remove_cvref_t<T>, std::variant<std::remove_cvref_t<T>>>;
+
+template<typename T>
+concept FlatVariant = Variant<T> && []<size_t... Is>(std::index_sequence<Is...>) {
+	return (!Variant<std::variant_alternative_t<Is, std::remove_cvref_t<T>>> && ...);
+}(std::make_index_sequence<std::variant_size_v<std::remove_cvref_t<T>>>());
+
+template<typename T, typename... Ts>
+inline constexpr size_t CountOfT = (size_t(std::is_same_v<std::remove_cvref_t<T>, std::remove_cvref_t<Ts>>) + ... + 0);
+
+template<FlatVariant T>
+struct TIsUniqueVariantImpl;
+
+template<typename T>
+concept UniqueVariant = FlatVariant<T> && TIsUniqueVariantImpl<T>::value;
+
+template<typename T>
+struct TIsUniqueVariantImpl<std::variant<T>> : std::true_type {};
+
+template<typename T, typename... Ts>
+struct TIsUniqueVariantImpl<std::variant<T, Ts...>> : std::bool_constant<UniqueVariant<std::variant<Ts...>> && CountOfT<T, Ts...> == 0> {};
+
+template<typename T>
+concept EitherNonVariantOrFlatVariant = !Variant<T> || FlatVariant<T>;
+
+template<typename T>
+concept EitherNonVariantOrUniqueVariant = !Variant<T> || UniqueVariant<T>;
+
+template<EitherNonVariantOrUniqueVariant... Ts>
+struct TUniqueVariantImpl;
+
+template<EitherNonVariantOrUniqueVariant... Ts>
+using TUniqueVariant = typename TUniqueVariantImpl<Ts...>::Type;
+
+template<typename T>
+	requires(!Variant<T>)
+struct TUniqueVariantImpl<T> {
+	using Type = T;
+};
+
+template<EitherNonVariantOrUniqueVariant T>
+struct TUniqueVariantImpl<T> {
+	using Type = TVaredType<T>;
+};
+
+template<FlatVariant T1, FlatVariant T2>
+struct TCombineVariantsImpl {};
+
+template<typename... Ts, typename... Vs>
+struct TCombineVariantsImpl<std::variant<Ts...>, std::variant<Vs...>> {
+	using Type = std::variant<Ts..., Vs...>;
+};
+
+template<EitherNonVariantOrFlatVariant T1, EitherNonVariantOrFlatVariant T2>
+using TCombineVariants = typename TCombineVariantsImpl<TVaredType<T1>, TVaredType<T2>>::Type;
+
+template<EitherNonVariantOrUniqueVariant T, EitherNonVariantOrUniqueVariant... Ts>
+	requires(!Variant<T>)
+struct TUniqueVariantImpl<std::variant<T, Ts...>> {
+private:
+	using U = TUniqueVariant<Ts...>;
+public:
+	using Type = std::conditional_t<UniqueVariant<TCombineVariants<T, U>>, TCombineVariants<T, U>, U>;
+};
+
+template<EitherNonVariantOrUniqueVariant... Ts, EitherNonVariantOrUniqueVariant... Us>
+struct TUniqueVariantImpl<std::variant<Ts...>, std::variant<Us...>> {
+private:
+	using T = TUniqueVariant<Ts...>;
+	using U = TUniqueVariant<Us...>;
+
+
+
+public:
+	using Type = std::conditional_t<UniqueVariant<TCombineVariants<T, U>>, TCombineVariants<T, U>, U>;
+};
