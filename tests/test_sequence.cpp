@@ -9,3 +9,9 @@ TEST(TestSequence, sequence_good_1) {
 	RunTest(std::move(parser), "1co", "1co", "");
 }
 
+TEST(TestSequence, alternate_good_1) {
+	auto parser = ConsumeAny() + ConsumeAny() >> [](char c) { return (int)c; };
+	RunTest(std::move(parser), "1co", 49, "co");
+}
+
+

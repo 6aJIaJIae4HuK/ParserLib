@@ -168,100 +168,86 @@ template<typename T>
 concept Variant = TIsVariantImpl<std::remove_cvref_t<T>>::value;
 
 template<typename T>
+concept NotVariant = !Variant<T>;
+
+template<typename T>
 using TVaredType = std::conditional_t<Variant<T>, std::remove_cvref_t<T>, std::variant<std::remove_cvref_t<T>>>;
 
 template<typename T>
-concept FlatVariant = Variant<T> && []<size_t... Is>(std::index_sequence<Is...>) {
-	return (!Variant<std::variant_alternative_t<Is, std::remove_cvref_t<T>>> && ...);
-}(std::make_index_sequence<std::variant_size_v<std::remove_cvref_t<T>>>());
+inline constexpr bool IsFlatVariantImpl = false;
+
+template<typename... Ts>
+inline constexpr bool IsFlatVariantImpl<std::variant<Ts...>> = (NotVariant<Ts> && ...);
+
+template<typename T>
+concept FlatVariant = Variant<T> && IsFlatVariantImpl<std::remove_cvref_t<T>>;
 
 template<typename T, typename... Ts>
 inline constexpr size_t CountOfT = (size_t(std::is_same_v<std::remove_cvref_t<T>, std::remove_cvref_t<Ts>>) + ... + 0);
 
-template<FlatVariant T>
-struct TIsUniqueVariantImpl;
+template<typename T, typename... Ts>
+inline constexpr bool IsUniqueInTypes = (CountOfT<T, Ts...> == 1);
+
+template<typename T>
+struct TIsUniqueVariantImpl : public std::false_type {};
+
+template<typename... Ts>
+struct TIsUniqueVariantImpl<std::variant<Ts...>> : public std::bool_constant<(IsUniqueInTypes<Ts, Ts...> && ...)> {};
 
 template<typename T>
 concept UniqueVariant = FlatVariant<T> && TIsUniqueVariantImpl<T>::value;
 
 template<typename T>
-struct TIsUniqueVariantImpl<std::variant<T>> : std::true_type {};
-
-template<typename T, typename... Ts>
-struct TIsUniqueVariantImpl<std::variant<T, Ts...>> : std::bool_constant<UniqueVariant<std::variant<Ts...>> && CountOfT<T, Ts...> == 0> {};
+concept EitherNonVariantOrFlatVariant = NotVariant<T> || FlatVariant<T>;
 
 template<typename T>
-concept EitherNonVariantOrFlatVariant = !Variant<T> || FlatVariant<T>;
+concept EitherNonVariantOrUniqueVariant = NotVariant<T> || UniqueVariant<T>;
 
-template<typename T>
-concept EitherNonVariantOrUniqueVariant = !Variant<T> || UniqueVariant<T>;
+template<UniqueVariant T, UniqueVariant V>
+struct TUniqueMergeImpl {};
 
-template<FlatVariant T1, FlatVariant T2>
-struct TCombineVariantsImpl {};
-
-template<typename... Ts, typename... Vs>
-struct TCombineVariantsImpl<std::variant<Ts...>, std::variant<Vs...>> {
-	using Type = std::variant<Ts..., Vs...>;
+template<typename... Ts, NotVariant V>
+struct TUniqueMergeImpl<std::variant<Ts...>, std::variant<V>> {
+	using Type = std::conditional_t<
+		IsUniqueInTypes<V, V, Ts...>,
+		std::variant<Ts..., V>,
+		std::variant<Ts...>
+	>;
 };
 
-template<EitherNonVariantOrFlatVariant T1, EitherNonVariantOrFlatVariant T2>
-using TCombineVariants = typename TCombineVariantsImpl<TVaredType<T1>, TVaredType<T2>>::Type;
+template<typename... Ts, NotVariant V1, NotVariant V2, NotVariant... Vs>
+struct TUniqueMergeImpl<std::variant<Ts...>, std::variant<V1, V2, Vs...>> : public TUniqueMergeImpl<typename TUniqueMergeImpl<std::variant<Ts...>, std::variant<V1>>::Type, std::variant<V2, Vs...>> {};
+
+template<EitherNonVariantOrUniqueVariant T, EitherNonVariantOrUniqueVariant V>
+using TUniqueMerge = typename TUniqueMergeImpl<TVaredType<T>, TVaredType<V>>::Type;
 
 template<EitherNonVariantOrUniqueVariant... Ts>
 struct TUniqueVariantImpl;
 
-template<EitherNonVariantOrUniqueVariant... Ts>
-using TUniqueVariant = typename TUniqueVariantImpl<Ts...>::Type;
-
-template<typename T>
-	requires(!Variant<T>)
+template<NotVariant T>
 struct TUniqueVariantImpl<T> {
 	using Type = T;
 };
 
-template<EitherNonVariantOrUniqueVariant T, EitherNonVariantOrUniqueVariant... Ts>
-	requires(!Variant<T>)
-struct TUniqueVariantImpl<T, Ts...> {
-private:
-	using U = TUniqueVariant<Ts...>;
-	using C = TCombineVariants<T, U>;
-public:
-	using Type = std::conditional_t<UniqueVariant<C>, C, U>;
-}; 
-
-template<typename T, EitherNonVariantOrUniqueVariant... Ts>
-	requires(!Variant<T>)
-struct TUniqueVariantImpl<std::variant<T>, Ts...> {
-private:
-	using U = TUniqueVariant<Ts...>;
-	using C = TCombineVariants<T, U>;
-public:
-	using Type = std::conditional_t<UniqueVariant<C>, C, U>;
+template<UniqueVariant T>
+struct TUniqueVariantImpl<T> {
+	using Type = std::conditional_t<std::variant_size_v<T> == 1, std::variant_alternative_t<0, T>, T>;
 };
 
-template<typename T, typename... Ts, EitherNonVariantOrUniqueVariant... Us>
-	requires(!Variant<T> && (!Variant<Ts> && ...))
-struct TUniqueVariantImpl<std::variant<T, Ts...>, Us...> {
-private:
-	using U = TUniqueVariant<Us...>;
-	using C = TCombineVariants<T, U>;
-	using V = std::variant<Ts...>;
-public:
-	using Type = std::conditional_t<
-		UniqueVariant<C>,
-		TUniqueVariant<V, T, U>,
-		TUniqueVariant<V, U>
-	>;
+template<EitherNonVariantOrUniqueVariant T1, EitherNonVariantOrUniqueVariant T2, EitherNonVariantOrUniqueVariant... Ts>
+struct TUniqueVariantImpl<T1, T2, Ts...> {
+	using Type = typename TUniqueVariantImpl<TUniqueMerge<T1, T2>, Ts...>::Type;
 };
+
+template<EitherNonVariantOrUniqueVariant... Ts>
+using TUniqueVariant = typename TUniqueVariantImpl<Ts...>::Type;
 
 static_assert(std::is_same_v<TUniqueVariant<int>, int>);
+static_assert(std::is_same_v<TUniqueMerge<int, int>, std::variant<int>>);
 static_assert(std::is_same_v<TUniqueVariant<int, int>, int>);
-static_assert(std::is_same_v<TUniqueVariant<int, double, int>, std::variant<double, int>>);
+static_assert(std::is_same_v<TUniqueVariant<int, double, int>, std::variant<int, double>>);
 static_assert(UniqueVariant<std::variant<int, double>>);
-static_assert(std::is_same_v<TCombineVariants<int, int>, std::variant<int, int>>);
 static_assert(!UniqueVariant<std::variant<int, int>>);
-static_assert(!UniqueVariant<TCombineVariants<int, int>>);
-static_assert(std::is_same_v<TCombineVariants<std::variant<double>, int>, std::variant<double, int>>);
 static_assert(std::is_same_v<TUniqueVariant<std::variant<double>, int>, std::variant<double, int>>);
-static_assert(std::is_same_v<TUniqueVariant<std::variant<int, double>, int>, std::variant<double, int>>);
-// static_assert(UniqueVariant<TUniqueVariant<std::variant<int, double>, std::variant<float, int>>>);
+static_assert(std::is_same_v<TUniqueVariant<std::variant<int, double>, int>, std::variant<int, double>>);
+static_assert(UniqueVariant<TUniqueVariant<std::variant<int, double>, std::variant<float, int>>>);
