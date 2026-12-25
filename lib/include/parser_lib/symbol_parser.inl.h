@@ -88,9 +88,14 @@ TParserPtr<char> ConsumeAny() {
 }
 
 TParserPtr<std::string_view> ConsumeUntil(char c) {
-	auto p = [c](std::string_view s) -> std::optional<size_t> {
+	return ConsumeWhile([c](char x) { return x != c; });
+}
+
+template<Predicate Func>
+TParserPtr<std::string_view> ConsumeWhile(Func&& f) {
+	auto p = [f = std::forward<Func>(f)](std::string_view s) -> std::optional<size_t> {
 		size_t i = 0;
-		while (i < s.length() && s[i] != c) {
+		while (i < s.length() && f(s[i])) {
 			++i;
 		}
 		return i;

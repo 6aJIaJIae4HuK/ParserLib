@@ -52,3 +52,9 @@ TParserPtr<TTransformDst<Func>> operator>>(TParserPtr<TTransformSrc<Func>> parse
 	static_assert(std::is_same_v<TTransformDst<Func>, TUnwrapped<Dst>>);
 	return std::make_unique<TTransformParser<Dst, TWrappedFunc<Func>, TTransformSrc<Func>>>(std::move(parser), Wrap(std::forward<Func>(func)));
 }
+
+template<size_t Idx, typename... Ts>
+	requires(Idx < sizeof...(Ts))
+TParserPtr<std::tuple_element_t<Idx, std::tuple<Ts...>>> operator>>(TParserPtr<std::tuple<Ts...>> parser, TTupleItemGetterTag<Idx> func) {
+	return std::move(parser) >> [](Ts&&... args) { return std::get<Idx>(std::forward_as_tuple(std::forward<Ts>(args)...)); };
+}

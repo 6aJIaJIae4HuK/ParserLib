@@ -4,6 +4,7 @@
 #include <type_traits>
 #include <optional>
 #include <variant>
+#include <functional>
 
 template<typename T>
 struct IsTupleImpl : std::false_type {};
@@ -24,6 +25,12 @@ template<typename T>
 concept FlatTuple = Tuple<T> && []<size_t... Is>(std::index_sequence<Is...>) {
 	return (!Tuple<std::tuple_element_t<Is, std::remove_cvref_t<T>>> && ...);
 }(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<T>>>());
+
+template<size_t Idx>
+struct TTupleItemGetterTag {};
+
+template<size_t Idx>
+static const TTupleItemGetterTag<Idx> GetItem;
 
 template<typename T>
 concept EitherNonTupleOrFlatTuple = !Tuple<T> || FlatTuple<T>;
@@ -136,6 +143,9 @@ template <typename T>
 concept IsFunction = requires {
 	typename TFunctionTraits<std::remove_cvref_t<T>>::TResultType;
 };
+
+template<typename Func>
+concept Predicate = IsFunction<Func> && std::is_same_v<TFuncRes<Func>, bool>;
 
 template<typename Func>
 	requires(IsFunction<Func>)

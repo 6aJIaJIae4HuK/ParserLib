@@ -1,6 +1,7 @@
 #include "test_util.h"
 
 #include <parser_lib/parser.h>
+#include <parser_lib/examples/string_parsers.h>
 
 #include <gtest/gtest.h>
 
@@ -14,4 +15,7 @@ TEST(TestSequence, alternate_good_1) {
 	RunTest(std::move(parser), "1co", 49, "co");
 }
 
-
+TEST(TestSequence, list_good) {
+	auto parser = WrapInBrackets(Joined(ConsumeAny(), ", "), '[', ']');
+	RunTest(std::move(parser), "[2, 1, 3]", std::vector<char> { '2', '1', '3' }, "");
+}

@@ -63,6 +63,10 @@ inline TParserPtr<char> ConsumeAny();
 // Parser consuming until first occurrence of c (excluding c)
 inline TParserPtr<std::string_view> ConsumeUntil(char c);
 
+// Parser consuming while condition is true
+template<Predicate Func>
+inline TParserPtr<std::string_view> ConsumeWhile(Func&& f);
+
 // Parser consuming exactly x chars
 inline TParserPtr<std::string_view> ConsumeExactly(size_t cnt);
 
@@ -82,6 +86,14 @@ TParserPtr<Cont> AtLeastOne(TParserPtr<typename Cont::value_type> parser);
 template<typename T>
 TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser);
 
+// Parser joined by sep
+template<Appendable Cont>
+TParserPtr<Cont> Joined(TParserPtr<typename Cont::value_type> parser, std::string_view sep);
+
+// Overload for defaulting to std::vector<T>
+template<typename T>
+TParserPtr<std::vector<T>> Joined(TParserPtr<T> parser, std::string_view sep);
+
 // Helper operator for transforming
 // writing like parser >> func
 // works for free functions, functor objects (lambdas as well), member functions
@@ -89,6 +101,10 @@ TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser);
 template<typename Func>
 	requires(IsFunction<Func>)
 TParserPtr<TTransformDst<Func>> operator>>(TParserPtr<TTransformSrc<Func>> parser, Func&& func);
+
+template<size_t Idx, typename... Ts>
+	requires(Idx < sizeof...(Ts))
+TParserPtr<std::tuple_element_t<Idx, std::tuple<Ts...>>> operator>>(TParserPtr<std::tuple<Ts...>> parser, TTupleItemGetterTag<Idx> func);
 
 // Sequence parser returns tuple of items
 template<EitherNonTupleOrFlatTuple... Ts>
@@ -100,7 +116,7 @@ TParserPtr<TFlattenTuple<Ts...>> Seq(TParserPtr<Ts>... parsers);
 template<EitherNonTupleOrFlatTuple T1, EitherNonTupleOrFlatTuple T2>
 TParserPtr<TFlattenTuple<T1, T2>> operator*(TParserPtr<T1> parser1, TParserPtr<T2> parser2);
 
-// Alternate parser returnes variant
+// Alternate parser returns variant
 template<EitherNonVariantOrFlatVariant... Ts>
 TParserPtr<TUniqueVariant<Ts...>> OneOf(TParserPtr<Ts>... parsers);
 
