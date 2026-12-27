@@ -82,11 +82,11 @@ TParserPtr<std::vector<T>> AtLeastOne(TParserPtr<T> parser) {
 
 
 template<Appendable Cont>
-TParserPtr<Cont> Joined(TParserPtr<typename Cont::value_type> parser, std::string_view sep) {
+TParserPtr<Cont> ParseJoined(TParserPtr<typename Cont::value_type> parser, std::string_view sep) {
 	return std::make_unique<TManyParser<Cont>>(std::move(parser), sep);
 }
 
 template<typename T>
-TParserPtr<std::vector<T>> Joined(TParserPtr<T> parser, std::string_view sep) {
-	return Joined<std::vector<T>>(std::move(parser), sep);
+TParserPtr<std::vector<T>> ParseJoined(TParserPtr<T> parser, std::string_view sep) {
+	return ParseJoined<std::vector<T>>(std::move(parser), sep);
 }

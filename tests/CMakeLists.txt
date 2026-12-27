@@ -18,11 +18,12 @@ add_executable(tests
     test_main.cpp 
     test_transform.cpp
     test_sequence.cpp
-)
+ "test_expression.cpp")
 
 target_link_libraries(
     tests PRIVATE 
     ${PROJECT_NAME}::${PROJECT_NAME}
+    ${PROJECT_NAME}::Examples
     GTest::gtest GTest::gtest_main
 )
 
