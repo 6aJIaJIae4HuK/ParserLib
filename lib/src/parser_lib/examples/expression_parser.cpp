@@ -55,6 +55,20 @@ public:
     }
 };
 
+class TNegateNode : public IExpressionNode {
+private:
+    std::unique_ptr<IExpressionNode> Expr;
+public:
+    explicit TNegateNode(std::unique_ptr<IExpressionNode> expr)
+        : Expr(std::move(expr))
+    {
+    }
+
+    int Evaluate() const override {
+        return -Expr->Evaluate();
+    }
+};
+
 std::optional<int> StrToInt(std::string_view sv) {
     int res{};
     if (std::from_chars(sv.data(), sv.data() + sv.length(), res).ec == std::errc{})
@@ -68,8 +82,8 @@ TParserPtr<TExpressionPtr> Factor();
 TParserPtr<TExpressionPtr> Number();
 
 TParserPtr<TExpressionPtr> Expression() {
-    return ParseJoined(Term(), "+") >> 
-        [](std::vector<TExpressionPtr> terms) -> TExpressionPtr { 
+    return ParseJoined(Term(), "+") >>
+        [](std::vector<TExpressionPtr> terms) -> TExpressionPtr {
             auto cur = std::move(terms[0]);
             for (size_t i = 1; i < terms.size(); ++i)
                 cur = std::make_unique<TPlusNode>(std::move(cur), std::move(terms[i]));
@@ -78,9 +92,12 @@ TParserPtr<TExpressionPtr> Expression() {
 }
 
 TParserPtr<TExpressionPtr> Term() {
-    return ParseJoined(Factor(), "*") >> 
-        [](std::vector<TExpressionPtr> terms) -> TExpressionPtr {
+    return Maybe(Consume('-')) * ParseJoined(Factor(), "*") >>
+        [](std::optional<char> c, std::vector<TExpressionPtr> terms) -> TExpressionPtr {
             auto cur = std::move(terms[0]);
+            if (c) {
+                cur = std::make_unique<TNegateNode>(std::move(cur));
+            }
             for (size_t i = 1; i < terms.size(); ++i)
                 cur = std::make_unique<TMulNode>(std::move(cur), std::move(terms[i]));
             return cur;
@@ -88,7 +105,7 @@ TParserPtr<TExpressionPtr> Term() {
 }
 
 TParserPtr<TExpressionPtr> Factor() {
-    return Number() + (Seq(Consume('('), Expression(), Consume(')')) >> GetItem<1>);
+    return Number() + (Seq(Consume('('), Lazy<TExpressionPtr>(Expression), Consume(')')) >> GetItem<1>);
 }
 
 TParserPtr<TExpressionPtr> Number() {
@@ -96,7 +113,9 @@ TParserPtr<TExpressionPtr> Number() {
 }
 
 TParserPtr<TExpressionPtr> CreateExpressionParser() {
-    return Expression();
+    // TODO: how to rewrite to GetItem<0>?
+    // Now it's CE
+    return Expression() * Eof() >> [](std::tuple<TExpressionPtr> p) { return std::move(std::get<0>(p)); };
 }
 
 }

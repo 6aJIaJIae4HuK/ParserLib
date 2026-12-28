@@ -12,7 +12,6 @@
 // Remaining - what remains from parsed string
 template<typename T>
 struct TParseResult {
-	static_assert(!Optional<T>);
 	T Value;
 	std::string_view Remaining;
 };
@@ -70,6 +69,13 @@ inline TParserPtr<std::string_view> ConsumeWhile(Func&& f);
 // Parser consuming exactly x chars
 inline TParserPtr<std::string_view> ConsumeExactly(size_t cnt);
 
+// Parser which success only if there is nothing left from string
+inline TParserPtr<TUnitType> Eof();
+
+// Parser which can be parse empty
+template<typename T>
+inline TParserPtr<std::optional<T>> Maybe(TParserPtr<T> parser);
+
 // Parser repeating consume multiple (maybe zero) times
 template<Appendable Cont>
 TParserPtr<Cont> Many(TParserPtr<typename Cont::value_type> parser);
@@ -125,8 +131,15 @@ TParserPtr<TUniqueVariant<Ts...>> OneOf(TParserPtr<Ts>... parsers);
 template<EitherNonVariantOrFlatVariant T1, EitherNonVariantOrFlatVariant T2>
 TParserPtr<TUniqueVariant<T1, T2>> operator+(TParserPtr<T1> parser1, TParserPtr<T2> parser2);
 
+// Helper for lazy construction (useful for recursive grammars)
+template<typename T, typename Func>
+	requires(std::is_invocable_r_v<TParserPtr<T>, Func>)
+TParserPtr<T> Lazy(Func&& func);
+
 #include "symbol_parser.inl.h"
 #include "many_parser.inl.h"
 #include "transform_parser.inl.h"
 #include "sequence_parser.inl.h"
 #include "alternate_parser.inl.h"
+#include "lazy_parser.inl.h"
+#include "maybe_parser.inl.h"
