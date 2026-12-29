@@ -2,15 +2,6 @@
 
 #include "parser.h"
 
-template<typename T>
-decltype(auto) AsTuple(T&& t) {
-    if constexpr (Tuple<T>) {
-        return std::forward<T>(t);
-    } else {
-        return std::forward_as_tuple(std::forward<T>(t));
-    }
-}
-
 template<EitherNonTupleOrFlatTuple... Ts>
 class TSequenceParser : public IParser<TFlattenTuple<Ts...>> {
 private:
@@ -24,7 +15,7 @@ private:
             return std::optional<TResultType>(
                 std::in_place,
                 TResultType{
-                    .Value = std::tuple_cat(AsTuple(std::forward<AccTs>(acc))...),
+                    .Value = DoFlatTuple(std::forward<AccTs>(acc)...),
                     .Remaining = cur
                 }
             );

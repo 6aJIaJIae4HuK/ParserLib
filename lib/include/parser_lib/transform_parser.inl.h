@@ -56,5 +56,5 @@ TParserPtr<TTransformDst<Func>> operator>>(TParserPtr<TTransformSrc<Func>> parse
 template<size_t Idx, typename... Ts>
 	requires(Idx < sizeof...(Ts))
 TParserPtr<std::tuple_element_t<Idx, std::tuple<Ts...>>> operator>>(TParserPtr<std::tuple<Ts...>> parser, TTupleItemGetterTag<Idx> func) {
-	return std::move(parser) >> [](Ts&&... args) { return std::get<Idx>(std::forward_as_tuple(std::forward<Ts>(args)...)); };
+	return std::move(parser) >> [](Ts&&... args) -> decltype(auto) { return std::get<Idx>(std::forward_as_tuple(std::forward<Ts>(args)...)); };
 }

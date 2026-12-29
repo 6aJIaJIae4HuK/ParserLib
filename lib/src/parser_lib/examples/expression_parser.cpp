@@ -115,7 +115,7 @@ TParserPtr<TExpressionPtr> Number() {
 TParserPtr<TExpressionPtr> CreateExpressionParser() {
     // TODO: how to rewrite to GetItem<0>?
     // Now it's CE
-    return Expression() * Eof() >> [](std::tuple<TExpressionPtr> p) { return std::move(std::get<0>(p)); };
+    return Expression() * Eof() >> [](TExpressionPtr p) { return std::move(p); };
 }
 
 }

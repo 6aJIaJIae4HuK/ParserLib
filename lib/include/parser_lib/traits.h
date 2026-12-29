@@ -16,24 +16,64 @@ template<typename T>
 concept Tuple = IsTupleImpl<std::remove_cvref_t<T>>::value;
 
 template<typename T>
-using TTupledType = std::conditional_t<Tuple<T>, T, std::tuple<T>>;
-
-template<typename... Ts>
-using TFlattenTuple = decltype(std::tuple_cat(std::declval<TTupledType<Ts>>()...));
+concept NonTuple = !Tuple<T>;
 
 template<typename T>
-concept FlatTuple = Tuple<T> && []<size_t... Is>(std::index_sequence<Is...>) {
-	return (!Tuple<std::tuple_element_t<Is, std::remove_cvref_t<T>>> && ...);
-}(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<T>>>());
+using TTupledType = std::conditional_t<Tuple<T>, T, std::tuple<T>>;
+
+template<typename T>
+struct IsFlatTupleImpl : std::false_type {};
+
+template<typename... Args>
+struct IsFlatTupleImpl<std::tuple<Args...>>
+	: std::bool_constant<(NonTuple<Args> && ...)> {
+};
+
+template<typename T>
+concept FlatTuple = IsFlatTupleImpl<std::remove_cvref_t<T>>::value;
+
+template<typename T>
+concept EitherNonTupleOrFlatTuple = NonTuple<T> || FlatTuple<T>;
+
+template<EitherNonTupleOrFlatTuple T>
+decltype(auto) AsTuple(T&& t) {
+	if constexpr (Tuple<T>) {
+		return std::apply([](auto&&... elems) -> decltype(auto) {
+			return std::forward_as_tuple(std::forward<decltype(elems)>(elems)...);
+		}, std::forward<T>(t));
+	} else {
+		return std::forward_as_tuple(std::forward<T>(t));
+	}
+}
+
+template<NonTuple T>
+T&& DoFlatTuple(T&& t) {
+	return std::forward<T>(t);
+}
+
+template<EitherNonTupleOrFlatTuple... Ts>
+	requires(sizeof...(Ts) > 1 || (sizeof...(Ts) == 1 && (FlatTuple<Ts> && ...)))
+decltype(auto) DoFlatTuple(Ts&&... ts) {
+	auto cat = std::tuple_cat(AsTuple(std::forward<Ts>(ts))...);
+	if constexpr (std::tuple_size_v<decltype(cat)> == 1) {
+		return std::get<0>(std::move(cat));
+	} else {
+		return cat;
+	}
+}
+
+template<EitherNonTupleOrFlatTuple... Ts>
+using TFlattenTuple = decltype(DoFlatTuple(std::declval<Ts>()...));
+
+static_assert(std::is_same_v<TFlattenTuple<char>, char&&>);
+static_assert(std::is_same_v<TFlattenTuple<char, char>, std::tuple<char&&, char&&>>);
+static_assert(std::is_same_v<TFlattenTuple<std::tuple<char&&, char&&>, char>, std::tuple<char&&, char&&, char&&>>);
 
 template<size_t Idx>
 struct TTupleItemGetterTag {};
 
 template<size_t Idx>
 static const TTupleItemGetterTag<Idx> GetItem;
-
-template<typename T>
-concept EitherNonTupleOrFlatTuple = !Tuple<T> || FlatTuple<T>;
 
 template<typename C>
 concept PushBackable = requires(C c, typename C::value_type && v) {
